@@ -427,21 +427,21 @@ SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, '1,2,3,4
 WHERE NOT EXISTS (SELECT 1 FROM timetable_class_days WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND academic_year_id = @demo_year);
 -- school periods (seeded only when the table is empty)
 INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
-SELECT 'Period 1', '08:00:00', '09:00:00', 0, 1 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+SELECT 'Period 1', '08:00:00', '09:00:00', 0, 1 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods WHERE sort_order = 1);
 INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
-SELECT 'Period 2', '09:00:00', '10:00:00', 0, 2 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+SELECT 'Period 2', '09:00:00', '10:00:00', 0, 2 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods WHERE sort_order = 2);
 INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
-SELECT 'Period 3', '10:00:00', '11:00:00', 0, 3 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+SELECT 'Period 3', '10:00:00', '11:00:00', 0, 3 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods WHERE sort_order = 3);
 INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
-SELECT 'Period 4', '11:00:00', '12:00:00', 0, 4 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+SELECT 'Period 4', '11:00:00', '12:00:00', 0, 4 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods WHERE sort_order = 4);
 INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
-SELECT 'Period 5', '13:00:00', '14:00:00', 0, 5 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+SELECT 'Period 5', '13:00:00', '14:00:00', 0, 5 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods WHERE sort_order = 5);
 INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
-SELECT 'Period 6', '14:00:00', '15:00:00', 0, 6 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+SELECT 'Period 6', '14:00:00', '15:00:00', 0, 6 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods WHERE sort_order = 6);
 INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
-SELECT 'Period 7', '15:00:00', '16:00:00', 0, 7 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+SELECT 'Period 7', '15:00:00', '16:00:00', 0, 7 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods WHERE sort_order = 7);
 INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
-SELECT 'Period 8', '16:00:00', '17:00:00', 0, 8 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+SELECT 'Period 8', '16:00:00', '17:00:00', 0, 8 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods WHERE sort_order = 8);
 -- weekly lesson entries: 2 lessons per class-day (Period 1 + Period 2)
 INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
 SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), (SELECT id FROM users WHERE username = 'elias.mada'), 'Editing Lab'
