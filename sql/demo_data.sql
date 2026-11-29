@@ -1,12 +1,13 @@
 -- =====================================================================
--- Endrias Film College — DEMO DATA (65 students + 20 employees)
--- Generated 2026-11-24. RUN ONCE. Wrapped in one transaction:
--- a re-run fails on the UNIQUE member_code/staff_code keys and rolls
--- back completely (no partial data).
--- Amharic names/sections are byte-exact copies from the repo's own
--- test roster and section source-of-truth files.
+-- Endrias Film College — DEMO DATA v2 (students + staff + academics)
+-- 65 students + 20 employees + 5 classes + 12 subjects + 6 teacher
+-- accounts + timetable + attendance + assessments/grades + calendar.
+-- Generated 2026-11-24. RUN ONCE. One transaction: a re-run fails on a
+-- UNIQUE key and rolls back completely (no partial data).
+-- Amharic names/labels are byte-exact copies from repo sources (public
+-- site data.php, MemberCategory.php, test roster).
+-- Demo teacher login:  <username> / Endrias2026!  (e.g. henok.ayele)
 -- =====================================================================
-
 SET NAMES utf8mb4;
 START TRANSACTION;
 
@@ -103,14 +104,1151 @@ VALUES
 ('STF-32304','ያብስራ ዘላለም','Yabsira Zelalem','male','0982603339','yabsira.zelalem@endrias.edu.et','ICT Officer','ICT','2026-04-21','9000.00','',NULL,'ሄርሞን ይርጋ','0994083046','Kirkos, Addis Ababa','active','Demo data for presentation'),
 ('STF-85897','ሄርሞን ብሩክ','Hermon Bruk','male','0939519339','hermon.bruk@endrias.edu.et','Production Manager','Production','2023-08-06','11000.00','',NULL,'አፎሚያ አክሊሉ','0727699099','Kolfe Keranio, Addis Ababa','inactive','Demo data for presentation');
 
+-- ── academic year + terms (adopt existing active year if present) ────
+SET @demo_year := (SELECT id FROM academic_years WHERE status = 'active' LIMIT 1);
+INSERT INTO `academic_years` (`year_name`,`year_gc`,`start_date`,`end_date`,`is_current`,`status`)
+SELECT '2019 ዓ.ም.', '2026/2027', '2026-09-11', '2027-09-10', 1, 'active'
+WHERE @demo_year IS NULL;
+SET @demo_year := IFNULL(@demo_year, (SELECT id FROM academic_years WHERE year_name = '2019 ዓ.ም.' LIMIT 1));
+INSERT INTO `academic_terms` (`academic_year_id`,`term_name`,`term_number`,`start_date`,`end_date`,`is_current`)
+SELECT @demo_year, '1ኛ ሴሚስተር', 1, '2026-09-11', '2027-03-31', (SELECT COUNT(*) FROM academic_terms WHERE academic_year_id = @demo_year) = 0
+WHERE NOT EXISTS (SELECT 1 FROM academic_terms WHERE academic_year_id = @demo_year AND term_number = 1);
+INSERT INTO `academic_terms` (`academic_year_id`,`term_name`,`term_number`,`start_date`,`end_date`,`is_current`)
+SELECT @demo_year, '2ኛ ሴሚስተር', 2, '2027-04-01', '2027-09-10', 0
+WHERE NOT EXISTS (SELECT 1 FROM academic_terms WHERE academic_year_id = @demo_year AND term_number = 2);
+SET @demo_term1 := (SELECT id FROM academic_terms WHERE academic_year_id = @demo_year AND term_number = 1);
+SET @demo_term2 := (SELECT id FROM academic_terms WHERE academic_year_id = @demo_year AND term_number = 2);
+
+-- ── 5 demo classes (official program tiers) ──────────────────────────
+INSERT INTO `classes` (`class_name`,`class_name_en`,`class_code`,`level_order`,`section`,`age_group`,`description`,`is_active`)
+SELECT 'የ2 ወር ዲጂታል ሚዲያ እና የክረምት ህፃናት/ታዳጊዎች ፕሮግራም', '2-Month Digital Media & Kiremt Youth Tracks', 'd_youth', 13, 'ማዕከላዊያን', '14_17', '2 ወራት · ዓመቱን ሙሉ እና በየዓመቱ ልዩ የክረምት መርሃግብር', 1
+WHERE NOT EXISTS (SELECT 1 FROM classes WHERE class_code = 'd_youth');
+INSERT INTO `classes` (`class_name`,`class_name_en`,`class_code`,`level_order`,`section`,`age_group`,`description`,`is_active`)
+SELECT 'የአንድ ዓመት አጠቃላይ የፊልም አሰራር ፕሮግራም', '1-Year General Filmmaking Certificate', 'd_cert1', 14, 'ወጣቶች', '18_plus', '1 ዓመት (12 ወራት) · ከሰኞ–አርብ ወይም ቅዳሜና እሑድ · 4 ፈረቃዎች', 1
+WHERE NOT EXISTS (SELECT 1 FROM classes WHERE class_code = 'd_cert1');
+INSERT INTO `classes` (`class_name`,`class_name_en`,`class_code`,`level_order`,`section`,`age_group`,`description`,`is_active`)
+SELECT 'የደረጃ 4 (ዲፕሎማ) መደበኛ የፊልም ጥበብ ፕሮግራም', 'Level IV Regular Filmmaking Diploma', 'd_dipl4', 15, 'ወጣቶች', '18_plus', 'እስከ 2 ዓመት (ለ1 ዓመት ምሩቃን +10 ወር ማሳደጊያ) · ከሰኞ–አርብ ወይም ቅዳሜና እሑድ · በቀን 2 ሰዓት', 1
+WHERE NOT EXISTS (SELECT 1 FROM classes WHERE class_code = 'd_dipl4');
+INSERT INTO `classes` (`class_name`,`class_name_en`,`class_code`,`level_order`,`section`,`age_group`,`description`,`is_active`)
+SELECT 'የ9 ወር የኦዲዮ-ቪዥዋል ሰርተፍኬት ፕሮግራም', '9-Month Audio-Visual Production Certificate', 'd_av9', 16, 'ወጣቶች', '18_plus', '9 ወራት · ከሰኞ–አርብ ወይም ቅዳሜና እሑድ · በቀን 2 ሰዓት', 1
+WHERE NOT EXISTS (SELECT 1 FROM classes WHERE class_code = 'd_av9');
+INSERT INTO `classes` (`class_name`,`class_name_en`,`class_code`,`level_order`,`section`,`age_group`,`description`,`is_active`)
+SELECT 'Advanced Filmmaking Diploma', 'Advanced Filmmaking Diploma', 'd_adv', 17, 'ወጣቶች', '18_plus', '10-month fast-track upgrade for 1-Year Filmmaking Certificate holders.', 1
+WHERE NOT EXISTS (SELECT 1 FROM classes WHERE class_code = 'd_adv');
+
+-- ── 12 demo subjects (official course modules) ───────────────────────
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'የፊልም ዝግጅት እና ተግባራዊ ልምምድ', 'Film Directing & Practicum', 'd_directing', 'ስክሪፕትን ወደ ምስል ቋንቋ መቀየር፣ ተዋንያንን መምራትና ሙሉ የቀረፃ ሴት በመገንባት በተግባር ፊልም ማዘጋጀት።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_directing');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'የፊልም ጽሑፍ (Script Writing)', 'Screenwriting (Script Writing)', 'd_scriptwriting', 'የታሪክ አወቃቀር፣ የገፀ-ባህሪ ስዕል፣ ዲያሎግ እና ደረጃውን የጠበቀ የፊልም ስክሪፕት አፃፃፍ ጥበብ።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_scriptwriting');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'ሲኒማቶግራፊ እና አድቫንስ ካሜራ', 'Cinematography & Advanced Camera', 'd_cinematography', 'በBlackmagic 6K Pro እና 5D Mark IV ካሜራዎች የምስል ቅንብር፣ የሌንስ አጠቃቀምና የእይታ ትረካ።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_cinematography');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'የሲኒማ መብራት ስርጭት (Lighting)', 'Cinema & Studio Lighting', 'd_lighting', 'በአፐርቸር እና አምራን የሲኒማ መብራቶች የብርሃን ስርጭት፣ ስሜት መፍጠርና የስቱዲዮ ብርሃን ዲዛይን።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_lighting');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'የፊልም ትወና እና የድምፅ አጠቃቀም', 'Screen Acting & Voice Projection', 'd_acting', 'ለካሜራ የሚመጥን ተፈጥሯዊ ትወና፣ የገፀ-ባህሪ ውህደት፣ ሞኖሎግ እና የቮይስ-ኦቨር ትወና።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_acting');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'ቪዲዮ ኤዲቲንግ እና ከለር ግሬዲንግ', 'Video Editing & Color Grading', 'd_editing', 'በPremiere Pro እና DaVinci Resolve የፊልም ቅንብር፣ ሪትም መጠበቅ፣ ትሬለር ስራና የቀለም እርማት።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_editing');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'ድምፅ ቀረፃ እና ሳውንድ ዲዛይን', 'Production Sound & Sound Design', 'd_sound', 'በቀረፃ ወቅት ጥራት ያለው ድምፅ መቅዳት፣ ፎሊ፣ ADR እና የድህረ-ምርት የድምፅ ዲዛይን።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_sound');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'ፕሮፌሽናል ፎቶግራፊ', 'Professional Photography', 'd_photography', 'የካሜራ ቅንብር፣ የብርሃን ልኬት፣ የዶክመንተሪና የስቱዲዮ ውጪ የፎቶግራፍ ጥበብ።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_photography');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'ፕሮዲውሲንግ እና ፕሮዳክሽን ማኔጅመንት', 'Film Producing & Production Management', 'd_producing', 'የፊልም በጀት ዝግጅት፣ የቀረፃ መርሃግብር፣ የቡድን አመራር እና የገበያና ፌስቲቫል ስርጭት።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_producing');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'ቪዥዋል ኢፌክት እና ሞሽን ግራፊክስ', 'Visual Effects (VFX) & Motion Graphics', 'd_vfx', 'በAfter Effects የቪዥዋል ኢፌክት ቅንብር፣ ክሮማ ኪይ እና የሞሽን ግራፊክስ ዲዛይን።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_vfx');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'ዶክሜንተሪ፣ የፊልም ሪሰርች እና ሂስና ትንታኔ', 'Documentary, Film Research & Criticism', 'd_documentary', 'የዶክመንተሪ ፊልም አሰራር፣ የፊልም ጥናትና ምርምር እንዲሁም ቅርጻዊ ሂስና ትንታኔ።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_documentary');
+INSERT INTO `subjects` (`subject_name`,`subject_name_en`,`subject_code`,`description`,`is_active`)
+SELECT 'ዲጂታል ሚዲያ፣ ግራፊክስ እና ፖርትፎሊዮ ብራንዲንግ', 'Digital Media, Graphics & Portfolio Branding', 'd_digital', 'የፊልም ፖስተርና ግራፊክስ ዲዛይን፣ የዲጂታል ይዘት ፈጠራ እና የባለሙያ ፖርትፎሊዮ ግንባታ።', 1
+WHERE NOT EXISTS (SELECT 1 FROM subjects WHERE subject_code = 'd_digital');
+
+-- ── 6 teacher accounts (official faculty) — demo password: Endrias2026!
+INSERT INTO `users` (`username`,`email`,`full_name`,`role`,`password_hash`,`is_active`)
+SELECT 'alazar.tilahun', 'alazar.tilahun@endrias.edu.et', 'አልዓዛር ጥላሁን', 'teacher', '$2y$12$z2MkvR.upASt6b.4ePBeSOu5ZE/1p4To3pvNxx59ob2Ort2A/pcju', 1
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'alazar.tilahun');
+INSERT INTO `users` (`username`,`email`,`full_name`,`role`,`password_hash`,`is_active`)
+SELECT 'henok.ayele', 'henok.ayele@endrias.edu.et', 'ሔኖክ አየለ', 'teacher', '$2y$12$z2MkvR.upASt6b.4ePBeSOu5ZE/1p4To3pvNxx59ob2Ort2A/pcju', 1
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'henok.ayele');
+INSERT INTO `users` (`username`,`email`,`full_name`,`role`,`password_hash`,`is_active`)
+SELECT 'habtamu.sefiw', 'habtamu.sefiw@endrias.edu.et', 'ሐብታሙ ሰፊው መኮንን', 'teacher', '$2y$12$z2MkvR.upASt6b.4ePBeSOu5ZE/1p4To3pvNxx59ob2Ort2A/pcju', 1
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'habtamu.sefiw');
+INSERT INTO `users` (`username`,`email`,`full_name`,`role`,`password_hash`,`is_active`)
+SELECT 'zewdu.lingereh', 'zewdu.lingereh@endrias.edu.et', 'ዘውዱ ልንገርህ', 'teacher', '$2y$12$z2MkvR.upASt6b.4ePBeSOu5ZE/1p4To3pvNxx59ob2Ort2A/pcju', 1
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'zewdu.lingereh');
+INSERT INTO `users` (`username`,`email`,`full_name`,`role`,`password_hash`,`is_active`)
+SELECT 'elias.mada', 'elias.mada@endrias.edu.et', 'ኤልያስ ማዳ', 'teacher', '$2y$12$z2MkvR.upASt6b.4ePBeSOu5ZE/1p4To3pvNxx59ob2Ort2A/pcju', 1
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'elias.mada');
+INSERT INTO `users` (`username`,`email`,`full_name`,`role`,`password_hash`,`is_active`)
+SELECT 'dagmawi.abebe', 'dagmawi.abebe@endrias.edu.et', 'ዳግማዊ አበበ', 'teacher', '$2y$12$z2MkvR.upASt6b.4ePBeSOu5ZE/1p4To3pvNxx59ob2Ort2A/pcju', 1
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'dagmawi.abebe');
+
+-- ── class-subject offerings (duration per term policy 056) ───────────
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_digital'), 'SEMESTER_ONLY', @demo_term1
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_photography'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), 'SEMESTER_ONLY', @demo_term1
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), 'SEMESTER_ONLY', @demo_term1
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_producing'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), 'FULL_YEAR', NULL
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), 'SEMESTER_ONLY', @demo_term1
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx'));
+INSERT INTO `class_subjects` (`class_id`,`subject_id`,`duration_type`,`term_id`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), 'SEMESTER_ONLY', @demo_term1
+WHERE NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND cs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting'));
+
+-- ── teacher assignments (homeroom + subject teachers) ────────────────
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_class_teacher`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'elias.mada'), (SELECT id FROM classes WHERE class_code = 'd_youth'), NULL, @demo_year, 1, 'active', 1, 'homeroom'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'elias.mada') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND ta.subject_key = 0 AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_digital'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'elias.mada'), (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'elias.mada') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_photography'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_class_teacher`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), NULL, @demo_year, 1, 'active', 1, 'homeroom'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND ta.subject_key = 0 AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'henok.ayele'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'henok.ayele') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'henok.ayele'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'henok.ayele') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'elias.mada'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'elias.mada') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_class_teacher`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'alazar.tilahun'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), NULL, @demo_year, 1, 'active', 1, 'homeroom'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'alazar.tilahun') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND ta.subject_key = 0 AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'henok.ayele'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'henok.ayele') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_class_teacher`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_av9'), NULL, @demo_year, 1, 'active', 1, 'homeroom'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND ta.subject_key = 0 AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_class_teacher`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_adv'), NULL, @demo_year, 1, 'active', 1, 'homeroom'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND ta.subject_key = 0 AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'alazar.tilahun'), (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_producing'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'alazar.tilahun') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND ta.academic_year_id = @demo_year);
+INSERT INTO `teacher_assignments` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`is_primary`,`status`,`is_active`,`assignment_role`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, 1, 'active', 1, 'primary'
+WHERE NOT EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND ta.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND ta.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND ta.academic_year_id = @demo_year);
+
+-- ── class enrollments (65 demo students) ─────────────────────────────
+INSERT INTO `class_enrollments` (`member_id`,`class_id`,`academic_year_id`,`enrolled_at`,`status`)
+SELECT m.id, (SELECT id FROM classes WHERE class_code = 'd_dipl4'), @demo_year, m.registered_at, 'active'
+FROM members m WHERE m.member_code IN ('C-YBZPEYJGAK', 'C-EXYKWXPWKL', 'C-RE7RTUY65Z', 'C-6E5LRUB2G6', 'C-5VER6QD7F5', 'C-46T76GJP2F', 'C-UUSY2ZUVSV', 'C-4EUYLPYU5H', 'C-3VGMQD65RC', 'C-2STNA733US', 'C-5GG5VSN5NR', 'C-7L37NC44ER', 'C-4WYP2P2Y4N', 'C-KCNNLF5Y62', 'C-XAWXSNMRLD', 'C-WYJTKMVFUR', 'C-5JRSJPA7AC', 'C-CRG74ENEPD', 'C-GVSDS4RPJA', 'C-RXKXY67ZR5', 'C-SBVEBRVJML', 'C-3BJD2RYK62')
+  AND NOT EXISTS (SELECT 1 FROM class_enrollments ce WHERE ce.member_id = m.id AND ce.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND ce.academic_year_id = @demo_year);
+INSERT INTO `class_enrollments` (`member_id`,`class_id`,`academic_year_id`,`enrolled_at`,`status`)
+SELECT m.id, (SELECT id FROM classes WHERE class_code = 'd_cert1'), @demo_year, m.registered_at, 'active'
+FROM members m WHERE m.member_code IN ('C-UC32R6EGG2', 'C-X4LLLSFRAW', 'C-SWN4M7ZN7J', 'C-KDHELT4WPS', 'C-SGEESYZXDB', 'C-4JJ4PFSTJM', 'C-SKZVWRW76H', 'C-AFVKH6KLGH', 'C-DCXDK7UTM4', 'C-WJWDH6U6LT', 'C-EPBNQU6ZEG', 'C-BNWZJXBK5Y', 'C-JTEXJ7HC5T', 'C-NENN2UV4VA')
+  AND NOT EXISTS (SELECT 1 FROM class_enrollments ce WHERE ce.member_id = m.id AND ce.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND ce.academic_year_id = @demo_year);
+INSERT INTO `class_enrollments` (`member_id`,`class_id`,`academic_year_id`,`enrolled_at`,`status`)
+SELECT m.id, (SELECT id FROM classes WHERE class_code = 'd_av9'), @demo_year, m.registered_at, 'active'
+FROM members m WHERE m.member_code IN ('C-7JA4A7K7FT', 'C-4WPECNCPM5', 'C-53DRHHRTJ7', 'C-3Q23VS6PZ7', 'C-2JEV6M3Y6L', 'C-RVPRJXUNRG', 'C-TUP7YJAVZ4', 'C-LNXPEMBLPS', 'C-GYT5TQVCZ2')
+  AND NOT EXISTS (SELECT 1 FROM class_enrollments ce WHERE ce.member_id = m.id AND ce.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND ce.academic_year_id = @demo_year);
+INSERT INTO `class_enrollments` (`member_id`,`class_id`,`academic_year_id`,`enrolled_at`,`status`)
+SELECT m.id, (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, m.registered_at, 'active'
+FROM members m WHERE m.member_code IN ('C-NMHQFMJPDJ', 'C-UWNVG53WRG', 'C-2A4M5P44VB', 'C-F5764YDFK7', 'C-3LZLSJWQJH', 'C-TJBSLRX3BZ', 'C-TFCVKSL6JR', 'C-LM4VWRSUJN')
+  AND NOT EXISTS (SELECT 1 FROM class_enrollments ce WHERE ce.member_id = m.id AND ce.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND ce.academic_year_id = @demo_year);
+INSERT INTO `class_enrollments` (`member_id`,`class_id`,`academic_year_id`,`enrolled_at`,`status`)
+SELECT m.id, (SELECT id FROM classes WHERE class_code = 'd_youth'), @demo_year, m.registered_at, 'active'
+FROM members m WHERE m.member_code IN ('B-XQ4DVRKC74', 'B-EC5Q5Q2YKE', 'B-6KREMM23J2', 'B-AAHJ7FBGA6', 'B-TA5HRN2WWQ', 'B-ABXFYKBA35', 'B-JJ4EU3LDEF', 'B-F425LBLXUV', 'B-JASQMCRHWP', 'B-N7RUDA43C4', 'B-C7QCHXVNHN', 'B-FNCMTT6CSL')
+  AND NOT EXISTS (SELECT 1 FROM class_enrollments ce WHERE ce.member_id = m.id AND ce.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND ce.academic_year_id = @demo_year);
+
+-- ── weekly timetable ──────────────────────────────────────────────────
+-- working days: Mon-Fri (official site schedule: "Mon–Fri or Weekend")
+INSERT INTO `timetable_class_days` (`class_id`,`academic_year_id`,`working_days`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), @demo_year, '1,2,3,4,5'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_class_days WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND academic_year_id = @demo_year);
+INSERT INTO `timetable_class_days` (`class_id`,`academic_year_id`,`working_days`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), @demo_year, '1,2,3,4,5'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_class_days WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND academic_year_id = @demo_year);
+INSERT INTO `timetable_class_days` (`class_id`,`academic_year_id`,`working_days`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), @demo_year, '1,2,3,4,5'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_class_days WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND academic_year_id = @demo_year);
+INSERT INTO `timetable_class_days` (`class_id`,`academic_year_id`,`working_days`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), @demo_year, '1,2,3,4,5'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_class_days WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND academic_year_id = @demo_year);
+INSERT INTO `timetable_class_days` (`class_id`,`academic_year_id`,`working_days`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, '1,2,3,4,5'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_class_days WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND academic_year_id = @demo_year);
+-- school periods (seeded only when the table is empty)
+INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
+SELECT 'Period 1', '08:00:00', '09:00:00', 0, 1 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
+SELECT 'Period 2', '09:00:00', '10:00:00', 0, 2 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
+SELECT 'Period 3', '10:00:00', '11:00:00', 0, 3 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
+SELECT 'Period 4', '11:00:00', '12:00:00', 0, 4 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
+SELECT 'Period 5', '13:00:00', '14:00:00', 0, 5 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
+SELECT 'Period 6', '14:00:00', '15:00:00', 0, 6 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
+SELECT 'Period 7', '15:00:00', '16:00:00', 0, 7 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+INSERT INTO `timetable_periods` (`label`,`start_time`,`end_time`,`is_break`,`sort_order`)
+SELECT 'Period 8', '16:00:00', '17:00:00', 0, 8 WHERE NOT EXISTS (SELECT 1 FROM timetable_periods);
+-- weekly lesson entries: 2 lessons per class-day (Period 1 + Period 2)
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), (SELECT id FROM users WHERE username = 'elias.mada'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_photography'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_digital'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), (SELECT id FROM users WHERE username = 'elias.mada'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_photography'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_digital'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), (SELECT id FROM users WHERE username = 'elias.mada'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), (SELECT id FROM users WHERE username = 'henok.ayele'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), (SELECT id FROM users WHERE username = 'elias.mada'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_directing'), (SELECT id FROM users WHERE username = 'henok.ayele'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), (SELECT id FROM users WHERE username = 'henok.ayele'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), (SELECT id FROM users WHERE username = 'elias.mada'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_directing'), (SELECT id FROM users WHERE username = 'henok.ayele'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_sound'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_directing'), (SELECT id FROM users WHERE username = 'henok.ayele'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_sound'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_sound'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_sound'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 1, (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 1);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Classroom A'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 2, (SELECT id FROM subjects WHERE subject_code = 'd_producing'), (SELECT id FROM users WHERE username = 'alazar.tilahun'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 2);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Classroom B'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 3, (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 3);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'Studio 1'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 4, (SELECT id FROM subjects WHERE subject_code = 'd_producing'), (SELECT id FROM users WHERE username = 'alazar.tilahun'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 4);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Studio 2'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 0,1) AND te.day_of_week = 5);
+INSERT INTO `timetable_entries` (`class_id`,`period_id`,`day_of_week`,`subject_id`,`teacher_id`,`room`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1), 5, (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'Editing Lab'
+WHERE NOT EXISTS (SELECT 1 FROM timetable_entries te WHERE te.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND te.period_id = (SELECT id FROM timetable_periods ORDER BY sort_order LIMIT 1,1) AND te.day_of_week = 5);
+
+-- ── assessments + records + submissions (term 1) ─────────────────────
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_digital'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_digital'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_digital'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_photography'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_photography'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_photography'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_producing'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_producing'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_producing'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, @demo_term1, 'Quiz 1', 'quiz', 10.00, 10.00, '2026-10-12', 1, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND a.term_id = @demo_term1 AND a.assessment_type = 'quiz');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, @demo_term1, 'Assignment 1', 'assignment', 10.00, 10.00, '2026-11-02', 2, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND a.term_id = @demo_term1 AND a.assessment_type = 'assignment');
+INSERT INTO `assessments` (`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_name`,`assessment_type`,`weight_percentage`,`max_score`,`due_date`,`assessment_order`,`is_published`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, @demo_term1, 'Midterm 1', 'midterm', 40.00, 40.00, '2026-11-20', 3, 1
+WHERE NOT EXISTS (SELECT 1 FROM assessments a WHERE a.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND a.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND a.term_id = @demo_term1 AND a.assessment_type = 'midterm');
+
+-- score formula: deterministic 50%–99% per (member, assessment, subject)
+INSERT INTO `academic_records` (`member_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`score`,`max_score`)
+SELECT m.id, a.class_id, a.subject_id, @demo_year, @demo_term1, a.id,
+       ROUND(a.max_score * (0.50 + MOD(m.id * 13 + a.id * 29 + s.id * 7, 50) / 100.0), 2), a.max_score
+FROM assessments a
+JOIN subjects s ON s.id = a.subject_id
+JOIN classes c ON c.id = a.class_id
+JOIN class_enrollments ce ON ce.class_id = a.class_id AND ce.academic_year_id = @demo_year AND ce.status = 'active'
+JOIN members m ON m.id = ce.member_id
+WHERE c.class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv') AND a.term_id = @demo_term1
+  AND NOT EXISTS (SELECT 1 FROM academic_records ar WHERE ar.assessment_id = a.id AND ar.member_id = m.id);
+
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_digital'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'elias.mada'), (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'elias.mada') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_youth'), (SELECT id FROM subjects WHERE subject_code = 'd_photography'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'henok.ayele'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'henok.ayele') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'henok.ayele'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'henok.ayele') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'elias.mada'), (SELECT id FROM classes WHERE class_code = 'd_cert1'), (SELECT id FROM subjects WHERE subject_code = 'd_acting'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'elias.mada') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'henok.ayele'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_directing'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'henok.ayele') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_dipl4'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_editing'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'habtamu.sefiw'), (SELECT id FROM classes WHERE class_code = 'd_av9'), (SELECT id FROM subjects WHERE subject_code = 'd_sound'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'habtamu.sefiw') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'alazar.tilahun'), (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_producing'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'alazar.tilahun') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'zewdu.lingereh'), (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'zewdu.lingereh') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND gs.submission_type = 'marklist');
+INSERT INTO `grade_submissions` (`teacher_id`,`class_id`,`subject_id`,`academic_year_id`,`term_id`,`assessment_id`,`submission_type`,`status`,`student_count`,`average_score`,`present_count`,`absent_count`,`late_count`,`excused_count`,`submitted_at`)
+SELECT (SELECT id FROM users WHERE username = 'dagmawi.abebe'), (SELECT id FROM classes WHERE class_code = 'd_adv'), (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), @demo_year, @demo_term1,
+       (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND term_id = @demo_term1 AND assessment_type = 'midterm'),
+       'marklist', 'submitted',
+       (SELECT COUNT(*) FROM class_enrollments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND academic_year_id = @demo_year AND status = 'active'),
+       ROUND((SELECT AVG(ar.score / ar.max_score * 100) FROM academic_records ar WHERE ar.term_id = @demo_term1 AND ar.assessment_id IN (SELECT id FROM assessments WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND term_id = @demo_term1)), 2),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'present'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'absent'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'late'),
+       (SELECT COUNT(*) FROM attendance WHERE class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND attendance_date = '2026-11-20' AND status = 'excused'),
+       '2026-11-21 09:30:00'
+WHERE NOT EXISTS (SELECT 1 FROM grade_submissions gs WHERE gs.teacher_id = (SELECT id FROM users WHERE username = 'dagmawi.abebe') AND gs.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND gs.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND gs.submission_type = 'marklist');
+
+-- ── class-day attendance (14 school days, Nov 2–20 2026) ─────────────
+INSERT INTO `attendance` (`member_id`,`class_id`,`academic_year_id`,`attendance_date`,`status`,`check_in_time`,`recorded_by`)
+SELECT m.id, ce.class_id, @demo_year, d.dt,
+       CASE WHEN MOD(m.id * 7 + d.ord * 13, 100) < 82 THEN 'present'
+            WHEN MOD(m.id * 7 + d.ord * 13, 100) < 90 THEN 'late'
+            WHEN MOD(m.id * 7 + d.ord * 13, 100) < 95 THEN 'absent'
+            ELSE 'excused' END,
+       CASE WHEN MOD(m.id * 7 + d.ord * 13, 100) < 82 THEN SEC_TO_TIME(7 * 3600 + MOD(m.id * 37 + d.ord * 11, 1200))
+            WHEN MOD(m.id * 7 + d.ord * 13, 100) < 90 THEN SEC_TO_TIME(8 * 3600 + MOD(m.id * 37 + d.ord * 11, 1800))
+            ELSE NULL END,
+       (SELECT u.id FROM teacher_assignments ta JOIN users u ON u.id = ta.teacher_id
+         WHERE ta.class_id = ce.class_id AND ta.is_class_teacher = 1 AND ta.is_active = 1
+           AND (ta.academic_year_id IS NULL OR ta.academic_year_id = @demo_year) LIMIT 1)
+FROM members m
+JOIN class_enrollments ce ON ce.member_id = m.id AND ce.academic_year_id = @demo_year AND ce.status = 'active'
+JOIN classes c ON c.id = ce.class_id
+CROSS JOIN (SELECT '2026-11-02' dt, 1 ord UNION ALL SELECT '2026-11-03', 2 UNION ALL SELECT '2026-11-04', 3 UNION ALL SELECT '2026-11-05', 4 UNION ALL SELECT '2026-11-09', 5 UNION ALL SELECT '2026-11-10', 6 UNION ALL SELECT '2026-11-11', 7 UNION ALL SELECT '2026-11-12', 8 UNION ALL SELECT '2026-11-13', 9 UNION ALL SELECT '2026-11-16', 10 UNION ALL SELECT '2026-11-17', 11 UNION ALL SELECT '2026-11-18', 12 UNION ALL SELECT '2026-11-19', 13 UNION ALL SELECT '2026-11-20', 14) d
+WHERE c.class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv')
+  AND NOT EXISTS (SELECT 1 FROM attendance a2 WHERE a2.member_id = m.id AND a2.attendance_date = d.dt);
+
+-- ── per-lesson attendance sessions (last 3 school days) ──────────────
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), '2026-11-18', 1, (SELECT id FROM users WHERE username = 'elias.mada'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), '2026-11-18', 2, (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_photography'), '2026-11-19', 1, (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_photography') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_digital'), '2026-11-19', 2, (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_digital') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), '2026-11-20', 1, (SELECT id FROM users WHERE username = 'elias.mada'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_youth'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), '2026-11-20', 2, (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_youth') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_directing'), '2026-11-18', 1, (SELECT id FROM users WHERE username = 'henok.ayele'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting'), '2026-11-18', 2, (SELECT id FROM users WHERE username = 'henok.ayele'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_scriptwriting') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), '2026-11-19', 1, (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), '2026-11-19', 2, (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_acting'), '2026-11-20', 1, (SELECT id FROM users WHERE username = 'elias.mada'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_acting') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_cert1'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_directing'), '2026-11-20', 2, (SELECT id FROM users WHERE username = 'henok.ayele'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_cert1') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), '2026-11-18', 1, (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_directing'), '2026-11-18', 2, (SELECT id FROM users WHERE username = 'henok.ayele'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_directing') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), '2026-11-19', 1, (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), '2026-11-19', 2, (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_sound'), '2026-11-20', 1, (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_dipl4'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), '2026-11-20', 2, (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_dipl4') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), '2026-11-18', 1, (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), '2026-11-18', 2, (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_sound'), '2026-11-19', 1, (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_sound') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_cinematography'), '2026-11-19', 2, (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_cinematography') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_editing'), '2026-11-20', 1, (SELECT id FROM users WHERE username = 'habtamu.sefiw'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_editing') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_av9'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), '2026-11-20', 2, (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_av9') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), '2026-11-18', 1, (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), '2026-11-18', 2, (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND s2.session_date = '2026-11-18' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_lighting'), '2026-11-19', 1, (SELECT id FROM users WHERE username = 'dagmawi.abebe'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_lighting') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_producing'), '2026-11-19', 2, (SELECT id FROM users WHERE username = 'alazar.tilahun'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND s2.session_date = '2026-11-19' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_producing') AND s2.lesson_no = 2);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_documentary'), '2026-11-20', 1, (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_documentary') AND s2.lesson_no = 1);
+INSERT INTO `attendance_sessions` (`class_id`,`academic_year_id`,`subject_id`,`session_date`,`lesson_no`,`teacher_id`,`status`)
+SELECT (SELECT id FROM classes WHERE class_code = 'd_adv'), @demo_year, (SELECT id FROM subjects WHERE subject_code = 'd_vfx'), '2026-11-20', 2, (SELECT id FROM users WHERE username = 'zewdu.lingereh'), 'submitted'
+WHERE NOT EXISTS (SELECT 1 FROM attendance_sessions s2 WHERE s2.class_id = (SELECT id FROM classes WHERE class_code = 'd_adv') AND s2.session_date = '2026-11-20' AND s2.subject_id = (SELECT id FROM subjects WHERE subject_code = 'd_vfx') AND s2.lesson_no = 2);
+INSERT INTO `attendance_session_records` (`session_id`,`member_id`,`status`,`recorded_by`)
+SELECT s.id, m.id,
+       CASE WHEN MOD(m.id * 7 + DAYOFYEAR(s.session_date) * 13 + s.lesson_no * 17, 100) < 84 THEN 'present'
+            WHEN MOD(m.id * 7 + DAYOFYEAR(s.session_date) * 13 + s.lesson_no * 17, 100) < 92 THEN 'late'
+            WHEN MOD(m.id * 7 + DAYOFYEAR(s.session_date) * 13 + s.lesson_no * 17, 100) < 97 THEN 'absent'
+            ELSE 'excused' END,
+       s.teacher_id
+FROM attendance_sessions s
+JOIN class_enrollments ce ON ce.class_id = s.class_id AND ce.academic_year_id = @demo_year AND ce.status = 'active'
+JOIN members m ON m.id = ce.member_id
+WHERE s.class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'))
+  AND s.session_date IN ('2026-11-18', '2026-11-19', '2026-11-20')
+  AND NOT EXISTS (SELECT 1 FROM attendance_session_records r2 WHERE r2.session_id = s.id AND r2.member_id = m.id);
+UPDATE `attendance_sessions` s SET
+  s.present_count = (SELECT COUNT(*) FROM attendance_session_records r WHERE r.session_id = s.id AND r.status = 'present'),
+  s.absent_count  = (SELECT COUNT(*) FROM attendance_session_records r WHERE r.session_id = s.id AND r.status = 'absent'),
+  s.late_count    = (SELECT COUNT(*) FROM attendance_session_records r WHERE r.session_id = s.id AND r.status = 'late'),
+  s.excused_count = (SELECT COUNT(*) FROM attendance_session_records r WHERE r.session_id = s.id AND r.status = 'excused')
+WHERE s.id IN (SELECT id FROM (SELECT id FROM attendance_sessions WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv')) AND session_date IN ('2026-11-18', '2026-11-19', '2026-11-20')) t);
+
+-- ── school calendar (holidays of 2019 E.C.) ───────────────────────────
+INSERT INTO `school_holidays` (`title`,`title_am`,`date_from`,`date_to`,`type`,`created_by`)
+SELECT 'Genna (Ethiopian Christmas)', NULL, '2026-01-19', '2026-01-19', 'holiday', (SELECT id FROM users WHERE username = 'alazar.tilahun')
+WHERE NOT EXISTS (SELECT 1 FROM school_holidays WHERE title = 'Genna (Ethiopian Christmas)' AND date_from = '2026-01-19');
+INSERT INTO `school_holidays` (`title`,`title_am`,`date_from`,`date_to`,`type`,`created_by`)
+SELECT 'Timket (Epiphany)', NULL, '2026-01-20', '2026-01-20', 'holiday', (SELECT id FROM users WHERE username = 'alazar.tilahun')
+WHERE NOT EXISTS (SELECT 1 FROM school_holidays WHERE title = 'Timket (Epiphany)' AND date_from = '2026-01-20');
+INSERT INTO `school_holidays` (`title`,`title_am`,`date_from`,`date_to`,`type`,`created_by`)
+SELECT 'Fasika (Easter)', NULL, '2026-04-12', '2026-04-12', 'holiday', (SELECT id FROM users WHERE username = 'alazar.tilahun')
+WHERE NOT EXISTS (SELECT 1 FROM school_holidays WHERE title = 'Fasika (Easter)' AND date_from = '2026-04-12');
+INSERT INTO `school_holidays` (`title`,`title_am`,`date_from`,`date_to`,`type`,`created_by`)
+SELECT 'St. George Day', NULL, '2026-05-03', '2026-05-03', 'holiday', (SELECT id FROM users WHERE username = 'alazar.tilahun')
+WHERE NOT EXISTS (SELECT 1 FROM school_holidays WHERE title = 'St. George Day' AND date_from = '2026-05-03');
+INSERT INTO `school_holidays` (`title`,`title_am`,`date_from`,`date_to`,`type`,`created_by`)
+SELECT 'Ethiopian New Year (Enkutatash)', NULL, '2026-09-11', '2026-09-11', 'holiday', (SELECT id FROM users WHERE username = 'alazar.tilahun')
+WHERE NOT EXISTS (SELECT 1 FROM school_holidays WHERE title = 'Ethiopian New Year (Enkutatash)' AND date_from = '2026-09-11');
+INSERT INTO `school_holidays` (`title`,`title_am`,`date_from`,`date_to`,`type`,`created_by`)
+SELECT 'Meskel (Lady Mary Day)', NULL, '2026-09-27', '2026-09-27', 'holiday', (SELECT id FROM users WHERE username = 'alazar.tilahun')
+WHERE NOT EXISTS (SELECT 1 FROM school_holidays WHERE title = 'Meskel (Lady Mary Day)' AND date_from = '2026-09-27');
+
+-- ── announcements ─────────────────────────────────────────────────────
+INSERT INTO `announcements` (`title`,`body`,`priority`,`audience_type`,`target_roles`,`created_by`,`source_dept`,`is_pinned`)
+SELECT 'Welcome to the 2019 E.C. academic year', 'All five demo classes are active for the 2019 E.C. academic year. ከምናብ እስከ ገቢር — በፊልም ጥበብ ዓለምን እንስራ ! Midterm results are published in the grades module.', 'normal', 'roles', 'teacher,info_dept,edu_dept,school_admin,super_admin', (SELECT id FROM users WHERE username = 'alazar.tilahun'), 'edu_dept', 1
+WHERE NOT EXISTS (SELECT 1 FROM announcements WHERE title = 'Welcome to the 2019 E.C. academic year');
+INSERT INTO `announcements` (`title`,`body`,`priority`,`audience_type`,`target_roles`,`created_by`,`source_dept`,`is_pinned`)
+SELECT 'Midterm examinations completed for week 6', 'Quiz, assignment and midterm marks for all demo classes have been recorded and published. Teachers can review class averages under Grades; report cards combine the semester weights.', 'high', 'roles', 'teacher,info_dept,edu_dept,school_admin,super_admin', (SELECT id FROM users WHERE username = 'alazar.tilahun'), 'edu_dept', 0
+WHERE NOT EXISTS (SELECT 1 FROM announcements WHERE title = 'Midterm examinations completed for week 6');
+INSERT INTO `announcements` (`title`,`body`,`priority`,`audience_type`,`target_roles`,`created_by`,`source_dept`,`is_pinned`)
+SELECT 'Graduation short-film submissions open for Diploma classes', 'Level IV Diploma and Advanced Diploma classes may now submit graduation short-film packages (short film, trailer and poster) for the Endi Award.', 'normal', 'roles', 'teacher,info_dept,edu_dept,school_admin,super_admin', (SELECT id FROM users WHERE username = 'alazar.tilahun'), 'edu_dept', 0
+WHERE NOT EXISTS (SELECT 1 FROM announcements WHERE title = 'Graduation short-film submissions open for Diploma classes');
+
 -- ── verify ───────────────────────────────────────────────────────────
 SELECT 'students' AS what, COUNT(*) AS n, SUM(status='active') AS active FROM members;
 SELECT 'employees' AS what, COUNT(*) AS n, SUM(status='active') AS active FROM staff;
+SELECT c.class_name, COUNT(ce.member_id) AS enrolled FROM classes c JOIN class_enrollments ce ON ce.class_id = c.id AND ce.status = 'active' WHERE c.class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv') GROUP BY c.id ORDER BY c.level_order;
+SELECT s.subject_name_en, COUNT(cs.class_id) AS classes_offered FROM subjects s LEFT JOIN class_subjects cs ON cs.subject_id = s.id WHERE s.subject_code IN ('d_directing', 'd_scriptwriting', 'd_cinematography', 'd_lighting', 'd_acting', 'd_editing', 'd_sound', 'd_photography', 'd_producing', 'd_vfx', 'd_documentary', 'd_digital') GROUP BY s.id ORDER BY s.id;
+SELECT 'attendance_rows' AS what, COUNT(*) AS n FROM attendance WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv')) AND attendance_date >= '2026-11-02';
+SELECT 'grade_records' AS what, COUNT(*) AS n, ROUND(AVG(score / max_score * 100), 1) AS avg_pct FROM academic_records WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
 SELECT member_code, full_name_am, age_group, current_section, education_level, status, sub_city FROM members ORDER BY id DESC LIMIT 10;
 SELECT staff_code, full_name_en, position, department, salary_amount, status FROM staff ORDER BY id DESC LIMIT 10;
 
 COMMIT;
 
 -- ── CLEANUP (run only if you want to remove the demo data) ────────────
+-- DELETE FROM attendance_session_records WHERE session_id IN (SELECT id FROM attendance_sessions WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv')));
+-- DELETE FROM attendance_sessions WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM attendance WHERE member_id IN (SELECT id FROM members WHERE member_code IN ('C-YBZPEYJGAK', 'C-UC32R6EGG2', 'C-X4LLLSFRAW', 'C-SWN4M7ZN7J', 'C-EXYKWXPWKL', 'C-RE7RTUY65Z', 'C-6E5LRUB2G6', 'C-5VER6QD7F5', 'C-KDHELT4WPS', 'C-SGEESYZXDB', 'C-46T76GJP2F', 'C-4JJ4PFSTJM', 'C-UUSY2ZUVSV', 'C-SKZVWRW76H', 'C-4EUYLPYU5H', 'C-3VGMQD65RC', 'C-2STNA733US', 'C-5GG5VSN5NR', 'C-7L37NC44ER', 'C-4WYP2P2Y4N', 'C-KCNNLF5Y62', 'C-AFVKH6KLGH', 'C-XAWXSNMRLD', 'B-XQ4DVRKC74', 'B-EC5Q5Q2YKE', 'B-6KREMM23J2', 'B-AAHJ7FBGA6', 'B-TA5HRN2WWQ', 'B-ABXFYKBA35', 'B-JJ4EU3LDEF', 'B-F425LBLXUV', 'B-JASQMCRHWP', 'B-N7RUDA43C4', 'B-C7QCHXVNHN', 'B-FNCMTT6CSL', 'C-NMHQFMJPDJ', 'C-UWNVG53WRG', 'C-DCXDK7UTM4', 'C-WYJTKMVFUR', 'C-WJWDH6U6LT', 'C-EPBNQU6ZEG', 'C-2A4M5P44VB', 'C-7JA4A7K7FT', 'C-F5764YDFK7', 'C-3LZLSJWQJH', 'C-5JRSJPA7AC', 'C-4WPECNCPM5', 'C-CRG74ENEPD', 'C-GVSDS4RPJA', 'C-RXKXY67ZR5', 'C-53DRHHRTJ7', 'C-TJBSLRX3BZ', 'C-3Q23VS6PZ7', 'C-2JEV6M3Y6L', 'C-RVPRJXUNRG', 'C-TFCVKSL6JR', 'C-BNWZJXBK5Y', 'C-SBVEBRVJML', 'C-JTEXJ7HC5T', 'C-TUP7YJAVZ4', 'C-LM4VWRSUJN', 'C-NENN2UV4VA', 'C-LNXPEMBLPS', 'C-3BJD2RYK62', 'C-GYT5TQVCZ2'));
+-- DELETE FROM academic_records WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM grade_submissions WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM assessments WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM timetable_entries WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM timetable_class_days WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM teacher_assignments WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM class_enrollments WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM class_subjects WHERE class_id IN (SELECT id FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv'));
+-- DELETE FROM announcements WHERE title IN ('Welcome to the 2019 E.C. academic year', 'Midterm examinations completed for week 6', 'Graduation short-film submissions open for Diploma classes');
+-- DELETE FROM users WHERE username IN ('alazar.tilahun', 'henok.ayele', 'habtamu.sefiw', 'zewdu.lingereh', 'elias.mada', 'dagmawi.abebe');  -- pre-existing accounts are left untouched
+-- DELETE FROM classes WHERE class_code IN ('d_youth', 'd_cert1', 'd_dipl4', 'd_av9', 'd_adv');
+-- DELETE FROM subjects WHERE subject_code IN ('d_directing', 'd_scriptwriting', 'd_cinematography', 'd_lighting', 'd_acting', 'd_editing', 'd_sound', 'd_photography', 'd_producing', 'd_vfx', 'd_documentary', 'd_digital');
+-- DELETE FROM academic_terms WHERE academic_year_id = (SELECT id FROM academic_years WHERE year_name = '2019 ዓ.ም.' AND start_date = '2026-09-11' AND end_date = '2027-09-10');  -- only if this file created the year
+-- DELETE FROM academic_years WHERE year_name = '2019 ዓ.ም.' AND start_date = '2026-09-11' AND end_date = '2027-09-10');  -- only if this file created the year
 -- DELETE FROM members WHERE member_code IN ('C-YBZPEYJGAK', 'C-UC32R6EGG2', 'C-X4LLLSFRAW', 'C-SWN4M7ZN7J', 'C-EXYKWXPWKL', 'C-RE7RTUY65Z', 'C-6E5LRUB2G6', 'C-5VER6QD7F5', 'C-KDHELT4WPS', 'C-SGEESYZXDB', 'C-46T76GJP2F', 'C-4JJ4PFSTJM', 'C-UUSY2ZUVSV', 'C-SKZVWRW76H', 'C-4EUYLPYU5H', 'C-3VGMQD65RC', 'C-2STNA733US', 'C-5GG5VSN5NR', 'C-7L37NC44ER', 'C-4WYP2P2Y4N', 'C-KCNNLF5Y62', 'C-AFVKH6KLGH', 'C-XAWXSNMRLD', 'B-XQ4DVRKC74', 'B-EC5Q5Q2YKE', 'B-6KREMM23J2', 'B-AAHJ7FBGA6', 'B-TA5HRN2WWQ', 'B-ABXFYKBA35', 'B-JJ4EU3LDEF', 'B-F425LBLXUV', 'B-JASQMCRHWP', 'B-N7RUDA43C4', 'B-C7QCHXVNHN', 'B-FNCMTT6CSL', 'C-NMHQFMJPDJ', 'C-UWNVG53WRG', 'C-DCXDK7UTM4', 'C-WYJTKMVFUR', 'C-WJWDH6U6LT', 'C-EPBNQU6ZEG', 'C-2A4M5P44VB', 'C-7JA4A7K7FT', 'C-F5764YDFK7', 'C-3LZLSJWQJH', 'C-5JRSJPA7AC', 'C-4WPECNCPM5', 'C-CRG74ENEPD', 'C-GVSDS4RPJA', 'C-RXKXY67ZR5', 'C-53DRHHRTJ7', 'C-TJBSLRX3BZ', 'C-3Q23VS6PZ7', 'C-2JEV6M3Y6L', 'C-RVPRJXUNRG', 'C-TFCVKSL6JR', 'C-BNWZJXBK5Y', 'C-SBVEBRVJML', 'C-JTEXJ7HC5T', 'C-TUP7YJAVZ4', 'C-LM4VWRSUJN', 'C-NENN2UV4VA', 'C-LNXPEMBLPS', 'C-3BJD2RYK62', 'C-GYT5TQVCZ2');
 -- DELETE FROM staff   WHERE staff_code IN ('STF-85897', 'STF-87424', 'STF-99240', 'STF-43929', 'STF-86184', 'STF-98937', 'STF-20335', 'STF-37568', 'STF-73912', 'STF-36916', 'STF-95566', 'STF-85488', 'STF-20272', 'STF-83718', 'STF-61904', 'STF-15522', 'STF-69927', 'STF-58890', 'STF-32304', 'STF-90234');
+
