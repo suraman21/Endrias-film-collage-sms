@@ -105,6 +105,10 @@ VALUES
 ('STF-85897','ሄርሞን ብሩክ','Hermon Bruk','male','0939519339','hermon.bruk@endrias.edu.et','Production Manager','Production','2023-08-06','11000.00','',NULL,'አፎሚያ አክሊሉ','0727699099','Kolfe Keranio, Addis Ababa','inactive','Demo data for presentation');
 
 -- ── academic year + terms (adopt existing active year if present) ────
+-- KNOWN LEGACY: if the import stops here with #1366 (Incorrect string
+-- value), the production academic_years table is still latin1. Run
+-- sql/066_academic_year_charset_repair.sql in phpMyAdmin first, then
+-- re-import this file (this failed run rolls back completely).
 SET @demo_year := (SELECT id FROM academic_years WHERE status = 'active' LIMIT 1);
 INSERT INTO `academic_years` (`year_name`,`year_gc`,`start_date`,`end_date`,`is_current`,`status`)
 SELECT '2019 ዓ.ም.', '2026/2027', '2026-09-11', '2027-09-10', 1, 'active'
