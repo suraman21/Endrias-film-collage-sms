@@ -3,12 +3,31 @@
 -- 65 students + 20 employees + 5 classes + 12 subjects + 6 teacher
 -- accounts + timetable + attendance + assessments/grades + calendar.
 -- Generated 2026-11-24. RUN ONCE. One transaction: a re-run fails on a
--- UNIQUE key and rolls back completely (no partial data).
+-- UNIQUE key and rolls back completely (no partial data). Includes a
+-- guarded self-heal for the known latin1 academic_years legacy (the
+-- conversion runs before the transaction starts, only if needed).
 -- Amharic names/labels are byte-exact copies from repo sources (public
 -- site data.php, MemberCategory.php, test roster).
 -- Demo teacher login:  <username> / Endrias2026!  (e.g. henok.ayele)
 -- =====================================================================
 SET NAMES utf8mb4;
+
+-- ── self-heal: known latin1 legacy of academic_years (see sql/066) ────
+-- If academic_years still carries the latin1 charset restored from the
+-- old server, the Amharic year name below fails with #1366. Convert it
+-- first — only if not already utf8mb4, and before the transaction starts
+-- (ALTER commits implicitly), so the import below stays fully atomic.
+SET @demo_ay_cs := (SELECT IFNULL(MAX(CHARACTER_SET_NAME), 'utf8mb4')
+                     FROM information_schema.TABLES t
+                     JOIN information_schema.COLLATIONS c ON c.COLLATION_NAME = t.TABLE_COLLATION
+                    WHERE t.TABLE_SCHEMA = DATABASE() AND t.TABLE_NAME = 'academic_years');
+SET @demo_ay_fix := IF(@demo_ay_cs <> 'utf8mb4',
+                       'ALTER TABLE `academic_years` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci',
+                       'DO 0');
+PREPARE demo_ay_stmt FROM @demo_ay_fix;
+EXECUTE demo_ay_stmt;
+DEALLOCATE PREPARE demo_ay_stmt;
+
 START TRANSACTION;
 
 -- ── 65 demo students (members) ──────────────────────────────────────
@@ -105,10 +124,11 @@ VALUES
 ('STF-85897','ሄርሞን ብሩክ','Hermon Bruk','male','0939519339','hermon.bruk@endrias.edu.et','Production Manager','Production','2023-08-06','11000.00','',NULL,'አፎሚያ አክሊሉ','0727699099','Kolfe Keranio, Addis Ababa','inactive','Demo data for presentation');
 
 -- ── academic year + terms (adopt existing active year if present) ────
--- KNOWN LEGACY: if the import stops here with #1366 (Incorrect string
--- value), the production academic_years table is still latin1. Run
--- sql/066_academic_year_charset_repair.sql in phpMyAdmin first, then
--- re-import this file (this failed run rolls back completely).
+-- KNOWN LEGACY: the self-heal at the top of this file converts
+-- academic_years to utf8mb4 if it is still latin1. If the import still
+-- stops here with #1366, the conversion did not apply (e.g. insufficient
+-- privileges) — run sql/066_academic_year_charset_repair.sql manually,
+-- then re-import (a failed run rolls back completely).
 SET @demo_year := (SELECT id FROM academic_years WHERE status = 'active' LIMIT 1);
 INSERT INTO `academic_years` (`year_name`,`year_gc`,`start_date`,`end_date`,`is_current`,`status`)
 SELECT '2019 ዓ.ም.', '2026/2027', '2026-09-11', '2027-09-10', 1, 'active'
